@@ -159,11 +159,6 @@ export default function ProductsScreen() {
             onPress={() => router.push('/product/stock-in')}
           />
           <Button label="Diskon" variant="secondary" onPress={() => router.push('/discounts')} />
-          <Button
-            label="Diskon"
-            variant="secondary"
-            onPress={() => router.push('/discounts')}
-          />
         </View>
       </View>
 
