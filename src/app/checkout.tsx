@@ -87,6 +87,51 @@ export default function CheckoutScreen() {
     [entries],
   );
 
+  const handleCreateBill = async () => {
+    if (entries.length === 0) {
+      Alert.alert('Keranjang kosong', 'Pilih produk terlebih dahulu.');
+      return;
+    }
+
+    for (const entry of serialEntries) {
+      const filled = entry.serialNumbers.map((s) => s.trim()).filter(Boolean);
+      if (filled.length < entry.qty) {
+        Alert.alert(
+          'Nomor seri belum lengkap',
+          `Isi nomor seri untuk semua ${entry.qty} unit "${entry.product.name}".`,
+        );
+        return;
+      }
+    }
+
+    setSaving(true);
+    try {
+      const trx = await createTransaction(db, {
+        items: entries.map((e) => ({
+          productId: e.product.id,
+          qty: e.qty,
+          serialNumbers: e.serialNumbers,
+        })),
+        payments: [],
+        allowPartial: true,
+        manualDiscount: summary.manualDiscount,
+        manualDiscountReason,
+        customerName,
+        customerWhatsapp,
+      });
+
+      clearCart();
+      router.replace(`/receipt/${trx.id}`);
+    } catch (err) {
+      Alert.alert(
+        'Gagal membuat tagihan',
+        err instanceof Error ? err.message : 'Terjadi kesalahan.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleComplete = async () => {
     if (entries.length === 0) {
       Alert.alert('Keranjang kosong', 'Pilih produk terlebih dahulu.');
@@ -306,8 +351,15 @@ export default function CheckoutScreen() {
       ) : null}
 
       <Button
-        label={saving ? 'Menyimpan…' : `Simpan Transaksi · ${formatRupiah(summary.total)}`}
+        label={saving ? 'Menyimpan…' : `Bayar Sekarang (Lunas) · ${formatRupiah(summary.total)}`}
         onPress={handleComplete}
+        disabled={saving}
+      />
+
+      <Button
+        label="Buat Tagihan Dulu (Belum Lunas · Kirim PDF)"
+        variant="secondary"
+        onPress={handleCreateBill}
         disabled={saving}
       />
     </ScrollView>

@@ -165,6 +165,16 @@ export default function SettingsScreen() {
           placeholderTextColor={colors.inkMuted}
           multiline
         />
+
+        <Text style={styles.label}>Info Pembayaran / Rekening (tampil di Struk Tagihan)</Text>
+        <TextInput
+          style={[styles.input, styles.multiline]}
+          value={form.paymentInfo}
+          onChangeText={(paymentInfo) => setForm((p) => ({ ...p, paymentInfo }))}
+          placeholder="Contoh: BCA 1234567890 a.n. Nama Toko"
+          placeholderTextColor={colors.inkMuted}
+          multiline
+        />
       </View>
 
       <View style={styles.card}>

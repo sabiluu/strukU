@@ -13,7 +13,7 @@ import {
 import { formatRupiah, isWarrantyActive, toLocalDateString } from '@/domain';
 import { colors, MIN_TOUCH, radius, spacing } from '@/theme/tokens';
 
-type HistoryMode = 'transactions' | 'serials';
+type HistoryMode = 'transactions' | 'unpaid' | 'serials';
 
 export default function HistoryScreen() {
   const db = useSQLiteContext();
@@ -47,13 +47,17 @@ export default function HistoryScreen() {
 
   const filteredTransactions = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return transactions;
-    return transactions.filter(
-      (t) =>
+    return transactions.filter((t) => {
+      if (mode === 'unpaid' && (t.status === 'voided' || t.paymentStatus === 'paid')) {
+        return false;
+      }
+      if (!needle) return true;
+      return (
         t.number.toLowerCase().includes(needle) ||
-        (t.customerName?.toLowerCase().includes(needle) ?? false),
-    );
-  }, [query, transactions]);
+        (t.customerName?.toLowerCase().includes(needle) ?? false)
+      );
+    });
+  }, [mode, query, transactions]);
 
   const todayYmd = toLocalDateString(new Date());
 
@@ -66,7 +70,15 @@ export default function HistoryScreen() {
             style={[styles.segment, mode === 'transactions' && styles.segmentActive]}
           >
             <Text style={[styles.segmentText, mode === 'transactions' && styles.segmentTextActive]}>
-              Transaksi
+              Semua
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMode('unpaid')}
+            style={[styles.segment, mode === 'unpaid' && styles.segmentActive]}
+          >
+            <Text style={[styles.segmentText, mode === 'unpaid' && styles.segmentTextActive]}>
+              Tagihan
             </Text>
           </Pressable>
           <Pressable
@@ -74,7 +86,7 @@ export default function HistoryScreen() {
             style={[styles.segment, mode === 'serials' && styles.segmentActive]}
           >
             <Text style={[styles.segmentText, mode === 'serials' && styles.segmentTextActive]}>
-              Cari Nomor Seri
+              No. Seri
             </Text>
           </Pressable>
         </View>
@@ -96,13 +108,14 @@ export default function HistoryScreen() {
         </View>
       </View>
 
-      {mode === 'transactions' ? (
+      {mode !== 'serials' ? (
         <FlatList
           data={filteredTransactions}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => {
             const isVoided = item.status === 'voided';
+            const isUnpaid = !isVoided && item.paymentStatus !== 'paid';
             return (
               <Pressable
                 style={[styles.card, isVoided && styles.cardVoided]}
@@ -110,8 +123,14 @@ export default function HistoryScreen() {
               >
                 <View style={styles.cardRow}>
                   <Text style={styles.trxNumber}>{item.number}</Text>
-                  <Text style={[styles.statusPill, isVoided && styles.statusVoided]}>
-                    {isVoided ? 'Dibatalkan' : 'Lunas'}
+                  <Text
+                    style={[
+                      styles.statusPill,
+                      isVoided && styles.statusVoided,
+                      isUnpaid && styles.statusUnpaid,
+                    ]}
+                  >
+                    {isVoided ? 'Dibatalkan' : isUnpaid ? 'Tagihan' : 'Lunas'}
                   </Text>
                 </View>
                 <View style={styles.cardRow}>
@@ -275,6 +294,10 @@ const styles = StyleSheet.create({
   statusVoided: {
     color: colors.danger,
     backgroundColor: colors.dangerSoft,
+  },
+  statusUnpaid: {
+    color: colors.amber,
+    backgroundColor: colors.amberSoft,
   },
   productText: {
     fontSize: 14,
