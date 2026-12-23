@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import {
   calculateCart,
+  calculateSubscriptionExpiry,
   calculateWarrantyExpiry,
   formatDocumentNumber,
   summarizePayments,
@@ -319,6 +320,65 @@ export async function createTransaction(
           nowIso,
         );
       }
+
+      // Alokasi kunci lisensi otomatis saat lunas (PRD F7.3)
+      if (product.type === 'software' && paymentSummary.isPaidOff) {
+        const defaultPlan = await db.getFirstAsync<{
+          id: string;
+          billing_type: string;
+          duration_months: number | null;
+        }>(
+          'SELECT id, billing_type, duration_months FROM license_plans WHERE product_id = ? AND is_active = 1 ORDER BY created_at ASC LIMIT 1',
+          product.id,
+        );
+        const expiresAt =
+          defaultPlan?.billing_type === 'subscription' && defaultPlan.duration_months
+            ? calculateSubscriptionExpiry(todayYmd, defaultPlan.duration_months)
+            : product.supportDurationMonths
+              ? calculateSubscriptionExpiry(todayYmd, product.supportDurationMonths)
+              : null;
+
+        for (let u = 0; u < line.qty; u += 1) {
+          const available = await db.getFirstAsync<{ id: string }>(
+            "SELECT id FROM license_keys WHERE product_id = ? AND status = 'available' ORDER BY created_at ASC LIMIT 1",
+            product.id,
+          );
+          if (available) {
+            await db.runAsync(
+              `UPDATE license_keys
+               SET status = 'assigned', plan_id = ?, transaction_id = ?,
+                   customer_name = ?, customer_whatsapp = ?,
+                   starts_at = ?, expires_at = ?, updated_at = ?
+               WHERE id = ?`,
+              defaultPlan?.id ?? null,
+              trxId,
+              input.customerName?.trim() || null,
+              input.customerWhatsapp?.trim() || null,
+              todayYmd,
+              expiresAt,
+              nowIso,
+              available.id,
+            );
+          } else {
+            await db.runAsync(
+              `INSERT INTO license_keys (
+                id, product_id, plan_id, license_key, status, transaction_id,
+                customer_name, customer_whatsapp, starts_at, expires_at, created_at, updated_at
+              ) VALUES (?, ?, ?, NULL, 'pending_key', ?, ?, ?, ?, ?, ?, ?)`,
+              Crypto.randomUUID(),
+              product.id,
+              defaultPlan?.id ?? null,
+              trxId,
+              input.customerName?.trim() || null,
+              input.customerWhatsapp?.trim() || null,
+              todayYmd,
+              expiresAt,
+              nowIso,
+              nowIso,
+            );
+          }
+        }
+      }
     }
 
     for (const payment of input.payments) {
@@ -460,6 +520,34 @@ export async function voidTransaction(
           item.qty,
           `Batal ${trx.number}`,
           nowIso,
+        );
+      }
+    }
+
+    // Aturan void kunci lisensi (PRD F7.8):
+    // belum dikirim → kembali ke stok; sudah dikirim → dicabut (revoked).
+    const linkedKeys = await db.getAllAsync<{
+      id: string;
+      status: string;
+      sent_at: string | null;
+    }>('SELECT id, status, sent_at FROM license_keys WHERE transaction_id = ?', transactionId);
+
+    for (const key of linkedKeys) {
+      if (key.status === 'assigned' && key.sent_at === null) {
+        await db.runAsync(
+          `UPDATE license_keys
+           SET status = 'available', plan_id = NULL, transaction_id = NULL,
+               customer_name = NULL, customer_whatsapp = NULL,
+               starts_at = NULL, expires_at = NULL, updated_at = ?
+           WHERE id = ?`,
+          nowIso,
+          key.id,
+        );
+      } else {
+        await db.runAsync(
+          "UPDATE license_keys SET status = 'revoked', updated_at = ? WHERE id = ?",
+          nowIso,
+          key.id,
         );
       }
     }

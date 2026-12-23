@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'struku.db';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -164,6 +164,47 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
 
         CREATE INDEX IF NOT EXISTS idx_payments_trx
           ON payments (transaction_id);
+      `);
+    }
+
+    if (row.user_version < 3) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS license_plans (
+          id TEXT PRIMARY KEY NOT NULL,
+          product_id TEXT NOT NULL REFERENCES products(id),
+          name TEXT NOT NULL,
+          billing_type TEXT NOT NULL CHECK (billing_type IN ('one_time', 'subscription')),
+          duration_months INTEGER,
+          price INTEGER NOT NULL CHECK (price >= 0),
+          is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_license_plans_product
+          ON license_plans (product_id, is_active);
+
+        CREATE TABLE IF NOT EXISTS license_keys (
+          id TEXT PRIMARY KEY NOT NULL,
+          product_id TEXT NOT NULL REFERENCES products(id),
+          plan_id TEXT REFERENCES license_plans(id),
+          license_key TEXT UNIQUE,
+          status TEXT NOT NULL CHECK (status IN ('available', 'assigned', 'pending_key', 'revoked')),
+          transaction_id TEXT REFERENCES transactions(id),
+          customer_name TEXT,
+          customer_whatsapp TEXT,
+          starts_at TEXT,
+          expires_at TEXT,
+          sent_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_license_keys_product_status
+          ON license_keys (product_id, status);
+
+        CREATE INDEX IF NOT EXISTS idx_license_keys_expires_at
+          ON license_keys (expires_at);
       `);
     }
 
