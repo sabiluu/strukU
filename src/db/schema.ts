@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'struku.db';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -77,6 +77,94 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
          VALUES (1, '', '', '', 'Terima kasih telah berbelanja.', 58, ?)`,
         now,
       );
+    }
+
+    if (row.user_version < 2) {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS discount_rules (
+          id TEXT PRIMARY KEY NOT NULL,
+          product_id TEXT NOT NULL REFERENCES products(id),
+          min_qty INTEGER NOT NULL CHECK (min_qty >= 2),
+          type TEXT NOT NULL CHECK (type IN ('percent', 'amount_per_item', 'fixed_price')),
+          value REAL NOT NULL,
+          start_date TEXT,
+          end_date TEXT,
+          is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_discount_rules_product_active
+          ON discount_rules (product_id, is_active);
+
+        CREATE TABLE IF NOT EXISTS transactions (
+          id TEXT PRIMARY KEY NOT NULL,
+          number TEXT NOT NULL UNIQUE,
+          customer_name TEXT,
+          customer_whatsapp TEXT,
+          subtotal INTEGER NOT NULL,
+          line_discount INTEGER NOT NULL DEFAULT 0,
+          manual_discount INTEGER NOT NULL DEFAULT 0,
+          manual_discount_reason TEXT NOT NULL DEFAULT '',
+          total INTEGER NOT NULL,
+          paid_amount INTEGER NOT NULL DEFAULT 0,
+          change_amount INTEGER NOT NULL DEFAULT 0,
+          remaining_amount INTEGER NOT NULL DEFAULT 0,
+          payment_status TEXT NOT NULL CHECK (payment_status IN ('paid', 'partial')),
+          status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'voided')),
+          void_reason TEXT,
+          voided_at TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_transactions_created_at
+          ON transactions (created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS transaction_items (
+          id TEXT PRIMARY KEY NOT NULL,
+          transaction_id TEXT NOT NULL REFERENCES transactions(id),
+          product_id TEXT NOT NULL REFERENCES products(id),
+          product_type TEXT NOT NULL CHECK (product_type IN ('goods', 'software', 'service')),
+          product_name TEXT NOT NULL,
+          unit_price INTEGER NOT NULL,
+          qty INTEGER NOT NULL CHECK (qty > 0),
+          subtotal INTEGER NOT NULL,
+          discount INTEGER NOT NULL DEFAULT 0,
+          discount_rule_id TEXT,
+          total INTEGER NOT NULL,
+          warranty_duration INTEGER NOT NULL DEFAULT 0,
+          warranty_unit TEXT NOT NULL DEFAULT 'days' CHECK (warranty_unit IN ('days', 'months')),
+          warranty_expires_at TEXT
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_transaction_items_trx
+          ON transaction_items (transaction_id);
+
+        CREATE TABLE IF NOT EXISTS serial_units (
+          id TEXT PRIMARY KEY NOT NULL,
+          transaction_item_id TEXT NOT NULL REFERENCES transaction_items(id),
+          transaction_id TEXT NOT NULL REFERENCES transactions(id),
+          product_id TEXT NOT NULL REFERENCES products(id),
+          product_name TEXT NOT NULL,
+          serial_number TEXT NOT NULL,
+          warranty_expires_at TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_serial_units_serial
+          ON serial_units (serial_number COLLATE NOCASE);
+
+        CREATE TABLE IF NOT EXISTS payments (
+          id TEXT PRIMARY KEY NOT NULL,
+          transaction_id TEXT NOT NULL REFERENCES transactions(id),
+          method TEXT NOT NULL CHECK (method IN ('cash', 'transfer', 'qris')),
+          amount INTEGER NOT NULL CHECK (amount > 0),
+          paid_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_payments_trx
+          ON payments (transaction_id);
+      `);
     }
 
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
