@@ -4,5 +4,6 @@ export * from './licenseRepo';
 export * from './pinStorage';
 export * from './productRepo';
 export * from './schema';
+export * from './serviceRepo';
 export * from './settingsRepo';
 export * from './transactionRepo';

@@ -1,7 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'struku.db';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
+export const SYSTEM_SERVICE_PRODUCT_ID = 'sys-service-labor';
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -206,6 +207,57 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_license_keys_expires_at
           ON license_keys (expires_at);
       `);
+    }
+
+    if (row.user_version < 4) {
+      await db.execAsync(`
+        ALTER TABLE transactions ADD COLUMN source_type TEXT NOT NULL DEFAULT 'sale';
+
+        CREATE TABLE IF NOT EXISTS service_orders (
+          id TEXT PRIMARY KEY NOT NULL,
+          number TEXT NOT NULL UNIQUE,
+          customer_name TEXT NOT NULL,
+          customer_whatsapp TEXT NOT NULL DEFAULT '',
+          device_type TEXT NOT NULL,
+          complaint TEXT NOT NULL,
+          accessories TEXT NOT NULL DEFAULT '',
+          estimated_cost INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost >= 0),
+          dp_amount INTEGER NOT NULL DEFAULT 0 CHECK (dp_amount >= 0),
+          dp_method TEXT CHECK (dp_method IN ('cash', 'transfer', 'qris')),
+          dp_disposition TEXT NOT NULL DEFAULT 'none'
+            CHECK (dp_disposition IN ('none', 'applied', 'refunded', 'retained')),
+          status TEXT NOT NULL DEFAULT 'received'
+            CHECK (status IN ('received', 'in_progress', 'ready', 'picked_up', 'cancelled')),
+          transaction_id TEXT REFERENCES transactions(id),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_service_orders_status_created
+          ON service_orders (status, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS service_status_logs (
+          id TEXT PRIMARY KEY NOT NULL,
+          service_order_id TEXT NOT NULL REFERENCES service_orders(id),
+          status TEXT NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          changed_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_service_status_logs_order
+          ON service_status_logs (service_order_id, changed_at ASC);
+      `);
+
+      const now = new Date().toISOString();
+      await db.runAsync(
+        `INSERT OR IGNORE INTO products (
+          id, type, name, category, price, stock, requires_serial,
+          warranty_duration, warranty_unit, is_favorite, is_active, created_at, updated_at
+        ) VALUES (?, 'service', 'Jasa Service', 'Service', 0, NULL, 0, 0, 'days', 0, 0, ?, ?)`,
+        SYSTEM_SERVICE_PRODUCT_ID,
+        now,
+        now,
+      );
     }
 
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
