@@ -102,7 +102,7 @@ npm start
 - [x] **M3** — Menu diskon grosir bertingkat dengan simulasi langsung
 - [x] **M4** — Lisensi software, impor kunci, paket langganan & pengingat H-7/H-1
 - [x] **M5** — Service (tanda terima `SRV-…`, riwayat status, WA, tagihan dikurangi DP)
-- [ ] **M6** — Struk digital, laporan, cadangan
+- [x] **M6** — Laporan omzet harian/bulanan, produk terlaris & cadangan terenkripsi AES-256
 - [ ] **M7** — Uji coba di toko & rilis APK v1.0
 
 ## Lisensi

@@ -97,6 +97,19 @@ export default function SettingsScreen() {
         <Text style={styles.cardTitle}>Kelola Toko</Text>
         <View style={styles.rowActions}>
           <Button
+            label="Laporan Omzet"
+            onPress={() => router.push('/reports')}
+            style={styles.flexOne}
+          />
+          <Button
+            label="Cadangan Data"
+            variant="secondary"
+            onPress={() => router.push('/backup')}
+            style={styles.flexOne}
+          />
+        </View>
+        <View style={styles.rowActions}>
+          <Button
             label="Diskon Grosir"
             variant="secondary"
             onPress={() => router.push('/discounts')}

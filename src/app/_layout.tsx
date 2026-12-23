@@ -32,6 +32,8 @@ export default function RootLayout() {
             <Stack.Screen name="licenses/plan-form" options={{ title: 'Paket Lisensi' }} />
             <Stack.Screen name="service/new" options={{ title: 'Terima Service' }} />
             <Stack.Screen name="service/[id]" options={{ title: 'Detail Service' }} />
+            <Stack.Screen name="reports/index" options={{ title: 'Laporan Omzet' }} />
+            <Stack.Screen name="backup/index" options={{ title: 'Cadangan & Pulihkan' }} />
           </Stack>
         </CartProvider>
       </PinGate>
