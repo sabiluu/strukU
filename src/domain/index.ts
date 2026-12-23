@@ -6,5 +6,6 @@ export * from './numbering';
 export * from './pin';
 export * from './product';
 export * from './receipt';
+export * from './report';
 export * from './service';
 export * from './warranty';
