@@ -1,5 +1,6 @@
 export * from './cart';
 export * from './discount';
+export * from './license';
 export * from './money';
 export * from './numbering';
 export * from './pin';
