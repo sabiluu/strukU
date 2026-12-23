@@ -10,6 +10,7 @@ export interface StoreSettings {
   paperWidth: PaperWidth;
   printerName: string | null;
   printerAddress: string | null;
+  lastBackupAt?: string | null;
 }
 
 interface StoreSettingsRow {
@@ -20,6 +21,7 @@ interface StoreSettingsRow {
   paper_width: number;
   printer_name: string | null;
   printer_address: string | null;
+  last_backup_at: string | null;
 }
 
 export const DEFAULT_STORE_SETTINGS: StoreSettings = {
@@ -34,7 +36,8 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
 
 export async function getStoreSettings(db: SQLiteDatabase): Promise<StoreSettings> {
   const row = await db.getFirstAsync<StoreSettingsRow>(
-    `SELECT store_name, address, whatsapp, receipt_footer, paper_width, printer_name, printer_address
+    `SELECT store_name, address, whatsapp, receipt_footer, paper_width,
+            printer_name, printer_address, last_backup_at
      FROM store_settings WHERE id = 1`,
   );
   if (!row) return { ...DEFAULT_STORE_SETTINGS };
@@ -46,7 +49,17 @@ export async function getStoreSettings(db: SQLiteDatabase): Promise<StoreSetting
     paperWidth: row.paper_width === 80 ? 80 : 58,
     printerName: row.printer_name,
     printerAddress: row.printer_address,
+    lastBackupAt: row.last_backup_at,
   };
+}
+
+export async function recordBackupTimestamp(db: SQLiteDatabase): Promise<void> {
+  const now = new Date().toISOString();
+  await db.runAsync(
+    'UPDATE store_settings SET last_backup_at = ?, updated_at = ? WHERE id = 1',
+    now,
+    now,
+  );
 }
 
 export async function saveStoreSettings(

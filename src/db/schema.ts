@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'struku.db';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const SYSTEM_SERVICE_PRODUCT_ID = 'sys-service-labor';
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
@@ -258,6 +258,10 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
         now,
         now,
       );
+    }
+
+    if (row.user_version < 5) {
+      await db.execAsync('ALTER TABLE store_settings ADD COLUMN last_backup_at TEXT;');
     }
 
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
