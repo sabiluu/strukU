@@ -40,6 +40,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="services"
+        options={{
+          title: 'Service',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons
+              name="construct-outline"
+              size={size}
+              color={typeof color === 'string' ? color : undefined}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="history"
         options={{
           title: 'Riwayat',

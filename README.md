@@ -101,7 +101,7 @@ npm start
 - [x] **M2** — Kasir, pembayaran, nomor seri & garansi, struk 58/80 mm, riwayat & void
 - [x] **M3** — Menu diskon grosir bertingkat dengan simulasi langsung
 - [x] **M4** — Lisensi software, impor kunci, paket langganan & pengingat H-7/H-1
-- [ ] **M5** — Service
+- [x] **M5** — Service (tanda terima `SRV-…`, riwayat status, WA, tagihan dikurangi DP)
 - [ ] **M6** — Struk digital, laporan, cadangan
 - [ ] **M7** — Uji coba di toko & rilis APK v1.0
 

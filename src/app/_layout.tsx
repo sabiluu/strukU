@@ -30,6 +30,8 @@ export default function RootLayout() {
             <Stack.Screen name="licenses/index" options={{ title: 'Lisensi Software' }} />
             <Stack.Screen name="licenses/import" options={{ title: 'Impor Kunci Lisensi' }} />
             <Stack.Screen name="licenses/plan-form" options={{ title: 'Paket Lisensi' }} />
+            <Stack.Screen name="service/new" options={{ title: 'Terima Service' }} />
+            <Stack.Screen name="service/[id]" options={{ title: 'Detail Service' }} />
           </Stack>
         </CartProvider>
       </PinGate>
