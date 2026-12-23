@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -93,6 +93,24 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Kelola Toko</Text>
+        <View style={styles.rowActions}>
+          <Button
+            label="Diskon Grosir"
+            variant="secondary"
+            onPress={() => router.push('/discounts')}
+            style={styles.flexOne}
+          />
+          <Button
+            label="Lisensi Software"
+            variant="secondary"
+            onPress={() => router.push('/licenses')}
+            style={styles.flexOne}
+          />
+        </View>
+      </View>
+
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Profil Toko</Text>
 

@@ -27,6 +27,9 @@ export default function RootLayout() {
             <Stack.Screen name="product/stock-in" options={{ title: 'Stok Masuk' }} />
             <Stack.Screen name="discounts/index" options={{ title: 'Diskon Grosir' }} />
             <Stack.Screen name="discounts/[id]" options={{ title: 'Aturan Diskon' }} />
+            <Stack.Screen name="licenses/index" options={{ title: 'Lisensi Software' }} />
+            <Stack.Screen name="licenses/import" options={{ title: 'Impor Kunci Lisensi' }} />
+            <Stack.Screen name="licenses/plan-form" options={{ title: 'Paket Lisensi' }} />
           </Stack>
         </CartProvider>
       </PinGate>

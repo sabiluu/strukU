@@ -17,11 +17,14 @@ import {
   DEFAULT_STORE_SETTINGS,
   getStoreSettings,
   getTransactionDetail,
+  listLicensesByTransaction,
+  markLicenseSent,
   voidTransaction,
+  type LicenseKeyRecord,
   type StoreSettings,
   type TransactionDetail,
 } from '@/db';
-import { formatReceiptText } from '@/domain';
+import { formatDigitalLicenseMessage, formatReceiptText } from '@/domain';
 import { colors, MIN_TOUCH, radius, spacing } from '@/theme/tokens';
 
 function formatDateTime(iso: string): string {
@@ -35,6 +38,7 @@ export default function ReceiptScreen() {
   const db = useSQLiteContext();
 
   const [trx, setTrx] = useState<TransactionDetail | null>(null);
+  const [licenses, setLicenses] = useState<LicenseKeyRecord[]>([]);
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_STORE_SETTINGS);
   const [showVoidForm, setShowVoidForm] = useState(false);
   const [voidReason, setVoidReason] = useState('');
@@ -42,9 +46,14 @@ export default function ReceiptScreen() {
 
   const load = useCallback(() => {
     if (!id) return;
-    Promise.all([getTransactionDetail(db, id), getStoreSettings(db)]).then(([detail, s]) => {
+    Promise.all([
+      getTransactionDetail(db, id),
+      getStoreSettings(db),
+      listLicensesByTransaction(db, id),
+    ]).then(([detail, s, lics]) => {
       setTrx(detail);
       setSettings(s);
+      setLicenses(lics);
     });
   }, [db, id]);
 
@@ -107,6 +116,24 @@ export default function ReceiptScreen() {
     });
   };
 
+  const handleShareLicense = async (lic: LicenseKeyRecord) => {
+    if (!lic.licenseKey || !trx) return;
+    const msg = formatDigitalLicenseMessage({
+      storeName: settings.storeName,
+      productName: lic.productName,
+      planName: lic.planName,
+      licenseKey: lic.licenseKey,
+      customerName: trx.customerName,
+      expiresAt: lic.expiresAt,
+      transactionNumber: trx.number,
+    });
+    const res = await Share.share({ message: msg });
+    if (res.action === Share.sharedAction) {
+      await markLicenseSent(db, lic.id);
+      load();
+    }
+  };
+
   const handleConfirmVoid = async () => {
     if (!trx) return;
     if (!voidReason.trim()) {
@@ -150,6 +177,36 @@ export default function ReceiptScreen() {
           {receiptText}
         </Text>
       </View>
+
+      {trx.status === 'completed' && licenses.length > 0 ? (
+        <View style={styles.licenseCard}>
+          <Text style={styles.licenseTitle}>KUNCI LISENSI (HANYA DIGITAL)</Text>
+          <Text style={styles.licenseHint}>
+            Kunci lisensi tidak dicetak di struk kertas. Kirim ke pembeli lewat tombol di bawah.
+          </Text>
+          {licenses.map((lic) => (
+            <View key={lic.id} style={styles.licenseRow}>
+              <Text style={styles.licenseProduct}>{lic.productName}</Text>
+              {lic.status === 'assigned' && lic.licenseKey ? (
+                <>
+                  <Text style={styles.licenseKey} selectable>
+                    {lic.licenseKey}
+                  </Text>
+                  <Button
+                    label={lic.sentAt ? 'Kirim Ulang Kunci Digital' : 'Kirim Kunci Digital'}
+                    variant="secondary"
+                    onPress={() => void handleShareLicense(lic)}
+                  />
+                </>
+              ) : (
+                <Text style={styles.licensePending}>
+                  Menunggu stok kunci — impor kunci di menu Lisensi lalu alokasikan.
+                </Text>
+              )}
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         <Button label="Cetak Struk" onPress={handlePrint} />
@@ -295,5 +352,42 @@ const styles = StyleSheet.create({
   },
   flexOne: {
     flex: 1,
+  },
+  licenseCard: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  licenseTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    color: colors.primary,
+  },
+  licenseHint: {
+    fontSize: 13,
+    color: colors.inkSecondary,
+  },
+  licenseRow: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  licenseProduct: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  licenseKey: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.primary,
+  },
+  licensePending: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.amber,
   },
 });

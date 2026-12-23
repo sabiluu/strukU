@@ -100,7 +100,7 @@ npm start
 - [x] **M1** — PIN owner, pengaturan toko & printer, produk & stok masuk
 - [x] **M2** — Kasir, pembayaran, nomor seri & garansi, struk 58/80 mm, riwayat & void
 - [x] **M3** — Menu diskon grosir bertingkat dengan simulasi langsung
-- [ ] **M4** — Lisensi software & pengingat
+- [x] **M4** — Lisensi software, impor kunci, paket langganan & pengingat H-7/H-1
 - [ ] **M5** — Service
 - [ ] **M6** — Struk digital, laporan, cadangan
 - [ ] **M7** — Uji coba di toko & rilis APK v1.0
