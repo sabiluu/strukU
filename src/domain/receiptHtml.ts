@@ -95,7 +95,7 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
-    @page { size: 80mm auto; margin: 8mm; }
+    @page { margin: 16px; }
     * { box-sizing: border-box; }
     body {
       margin: 0;

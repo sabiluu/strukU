@@ -1,3 +1,4 @@
+import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
@@ -8,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -123,25 +125,44 @@ export default function ReceiptScreen() {
   }, [receiptData, settings.paperWidth]);
 
   const handleSharePdf = async () => {
-    if (!receiptData) return;
+    if (!receiptData || !trx) return;
     setExportingPdf(true);
     try {
       const html = buildReceiptPdfHtml(receiptData);
       const { uri } = await Print.printToFileAsync({ html });
+
+      // Salin ke cache dengan nama file rapi agar FileProvider Android & WhatsApp lancar
+      const prefix = receiptData.paymentStatus === 'paid' ? 'Struk' : 'Tagihan';
+      const safeName = `${prefix}-${trx.number.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+      const targetFile = new File(Paths.cache, safeName);
+      if (targetFile.exists) {
+        targetFile.delete();
+      }
+      new File(uri).copy(targetFile);
+
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
+        await Sharing.shareAsync(targetFile.uri, {
           mimeType: 'application/pdf',
-          UTI: '.pdf',
-          dialogTitle: `Kirim ${receiptData.paymentStatus === 'paid' ? 'Struk' : 'Tagihan'} PDF`,
+          UTI: 'com.adobe.pdf',
+          dialogTitle: `Kirim ${prefix} PDF`,
         });
       } else {
-        Alert.alert('PDF dibuat', `File tersimpan di: ${uri}`);
+        Alert.alert('PDF dibuat', `File tersimpan di: ${targetFile.uri}`);
       }
     } catch (err) {
-      Alert.alert('Gagal membuat PDF', err instanceof Error ? err.message : 'Terjadi kesalahan.');
+      const msg = err instanceof Error ? err.message : String(err);
+      Alert.alert(
+        'Gagal mengirim PDF',
+        `${msg}\n\nKamu tetap bisa mengirim ringkasan teks lewat tombol "Bagikan Teks".`,
+      );
     } finally {
       setExportingPdf(false);
     }
+  };
+
+  const handleShareText = async () => {
+    if (!thermalText || !trx) return;
+    await Share.share({ title: trx.number, message: thermalText });
   };
 
   const handlePrintThermal = () => {
@@ -370,6 +391,11 @@ export default function ReceiptScreen() {
           }
           onPress={() => void handleSharePdf()}
           disabled={exportingPdf}
+        />
+        <Button
+          label="Bagikan Teks (WhatsApp)"
+          variant="secondary"
+          onPress={() => void handleShareText()}
         />
         <Button
           label="Cetak Struk Fisik (Thermal)"
