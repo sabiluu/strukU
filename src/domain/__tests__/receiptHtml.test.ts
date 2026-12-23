@@ -1,4 +1,9 @@
-import { buildReceiptPdfHtml, type PdfReceiptData } from '../receiptHtml';
+import {
+  buildReceiptPdfHtml,
+  estimateReceiptPdfHeight,
+  RECEIPT_PDF_WIDTH,
+  type PdfReceiptData,
+} from '../receiptHtml';
 
 const baseData: PdfReceiptData = {
   storeName: 'Toko Komputer Ayah',
@@ -51,5 +56,16 @@ describe('buildReceiptPdfHtml', () => {
     });
     expect(html).toContain('STRUK LUNAS');
     expect(html).not.toContain('INFO PEMBAYARAN');
+  });
+
+  it('menghitung ukuran halaman PDF dinamis untuk 1 halaman penuh', () => {
+    expect(RECEIPT_PDF_WIDTH).toBe(300);
+    const h1 = estimateReceiptPdfHeight(baseData);
+    const hMany = estimateReceiptPdfHeight({
+      ...baseData,
+      items: Array.from({ length: 8 }, () => baseData.items[0]),
+    });
+    expect(h1).toBeGreaterThanOrEqual(420);
+    expect(hMany).toBeGreaterThan(h1);
   });
 });

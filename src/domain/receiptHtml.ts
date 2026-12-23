@@ -2,16 +2,48 @@ import { formatRupiah } from './money';
 import { PAYMENT_METHOD_LABELS, type ReceiptData } from './receipt';
 
 /**
- * Generator HTML untuk Struk Digital PDF (gaya Alfagift / Indomaret / Alfamart).
- * Dipakai dengan `expo-print` (`Print.printToFileAsync`) untuk menghasilkan PDF
- * yang bisa langsung dikirim ke customer via WhatsApp.
+ * Generator HTML untuk Struk Digital PDF 1 halaman penuh (gaya Alfagift / Indomaret).
+ * Menggunakan ukuran halaman ramping (width 300 pt, height dinamis) agar struk
+ * mengisi penuh halaman PDF tanpa ruang kosong raksasa seperti kertas A4.
  */
+
+export const RECEIPT_PDF_WIDTH = 300;
 
 export interface PdfReceiptData extends ReceiptData {
   /** Status pembayaran: 'paid' (Lunas) atau 'unpaid' / 'partial' (Tagihan). */
   paymentStatus: 'paid' | 'partial' | 'unpaid';
   /** Info rekening / pembayaran toko untuk ditampilkan saat status Tagihan (opsional). */
   paymentInfo?: string | null;
+}
+
+/** Menghitung tinggi halaman PDF (pt) secara dinamis agar selalu pas 1 halaman penuh. */
+export function estimateReceiptPdfHeight(data: PdfReceiptData): number {
+  let height = 270; // header toko + badge + meta + total + footer
+  if (data.storeAddress.trim()) height += 20;
+  if (data.storeWhatsapp.trim()) height += 16;
+  if (data.customerName?.trim()) height += 18;
+
+  for (const item of data.items) {
+    height += 42;
+    if (item.name.length > 28) height += 16;
+    if (item.discount > 0) height += 18;
+    height += item.serialNumbers.length * 15;
+    if (item.warrantyExpiresAt) height += 15;
+  }
+
+  if (data.lineDiscount + data.manualDiscount > 0) height += 42;
+  height += data.payments.length * 20;
+  if (data.changeAmount > 0) height += 20;
+  if (data.remainingAmount > 0) height += 22;
+
+  const isTagihan = !data.isVoided && data.paymentStatus !== 'paid';
+  if (isTagihan && data.paymentInfo?.trim()) {
+    const lines = data.paymentInfo.trim().split(/\r?\n/).length;
+    height += 54 + lines * 16;
+  }
+
+  if (data.receiptFooter.trim()) height += 36;
+  return Math.max(height, 420);
 }
 
 function escapeHtml(raw: string): string {
@@ -25,20 +57,20 @@ function escapeHtml(raw: string): string {
 
 export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   const isTagihan = !data.isVoided && data.paymentStatus !== 'paid';
+  const accentColor = data.isVoided ? '#B91C1C' : isTagihan ? '#B45309' : '#0F766E';
   const badgeText = data.isVoided
     ? 'TRANSAKSI DIBATALKAN'
     : isTagihan
       ? 'TAGIHAN · BELUM LUNAS'
       : 'STRUK LUNAS';
   const badgeBg = data.isVoided ? '#FEE2E2' : isTagihan ? '#FEF3C7' : '#E6F4F1';
-  const badgeColor = data.isVoided ? '#B91C1C' : isTagihan ? '#B45309' : '#0F766E';
 
   const itemsHtml = data.items
     .map((item) => {
       const lineTotal = item.unitPrice * item.qty;
       const discountRow =
         item.discount > 0
-          ? `<div class="sub-row discount"><span>Diskon grosir</span><span>-${escapeHtml(formatRupiah(item.discount))}</span></div>`
+          ? `<div class="sub-row discount"><span>Diskon grosir</span><span class="num">-${escapeHtml(formatRupiah(item.discount))}</span></div>`
           : '';
       const serialRows = item.serialNumbers
         .map((sn) => `<div class="meta-line">SN: ${escapeHtml(sn)}</div>`)
@@ -51,7 +83,7 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
         <div class="item">
           <div class="item-name">${escapeHtml(item.name)}</div>
           <div class="sub-row">
-            <span>${item.qty} × ${escapeHtml(formatRupiah(item.unitPrice))}</span>
+            <span class="muted">${item.qty} × ${escapeHtml(formatRupiah(item.unitPrice))}</span>
             <span class="num">${escapeHtml(formatRupiah(lineTotal))}</span>
           </div>
           ${discountRow}
@@ -66,7 +98,7 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   const discountSummaryHtml =
     totalDiscount > 0
       ? `
-        <div class="row"><span>Subtotal</span><span class="num">${escapeHtml(formatRupiah(data.subtotal))}</span></div>
+        <div class="row"><span class="muted">Subtotal</span><span class="num">${escapeHtml(formatRupiah(data.subtotal))}</span></div>
         ${data.lineDiscount > 0 ? `<div class="row discount"><span>Diskon grosir</span><span class="num">-${escapeHtml(formatRupiah(data.lineDiscount))}</span></div>` : ''}
         ${data.manualDiscount > 0 ? `<div class="row discount"><span>Diskon manual</span><span class="num">-${escapeHtml(formatRupiah(data.manualDiscount))}</span></div>` : ''}
       `
@@ -75,7 +107,7 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   const paymentsHtml = data.payments
     .map(
       (p) =>
-        `<div class="row"><span>${escapeHtml(PAYMENT_METHOD_LABELS[p.method])}</span><span class="num">${escapeHtml(formatRupiah(p.amount))}</span></div>`,
+        `<div class="row"><span class="muted">${escapeHtml(PAYMENT_METHOD_LABELS[p.method])}</span><span class="num">${escapeHtml(formatRupiah(p.amount))}</span></div>`,
     )
     .join('');
 
@@ -95,78 +127,89 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
-    @page { margin: 16px; }
+    @page { margin: 0; }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      padding: 16px;
-      background: #FAF8F4;
+      padding: 0;
+      width: 100%;
+      background: #FFFFFF;
       color: #14171A;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
+    .accent-bar {
+      width: 100%;
+      height: 8px;
+      background: ${accentColor};
+    }
     .receipt {
-      max-width: 340px;
-      margin: 0 auto;
-      background: #FFFFFF;
-      border: 1px solid #E5E0D5;
-      border-radius: 14px;
-      padding: 20px 18px;
+      width: 100%;
+      padding: 18px 18px 22px;
     }
     .center { text-align: center; }
     .store-name {
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 800;
       letter-spacing: -0.3px;
       margin: 0;
+      color: #14171A;
     }
     .store-meta {
       font-size: 12px;
       color: #4B5563;
-      margin-top: 4px;
+      margin-top: 3px;
       line-height: 1.4;
     }
     .badge {
       display: inline-block;
-      margin-top: 12px;
-      padding: 5px 12px;
+      margin-top: 10px;
+      padding: 5px 14px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.7px;
       background: ${badgeBg};
-      color: ${badgeColor};
+      color: ${accentColor};
     }
     .divider {
-      border-top: 1px dashed #CFC7B8;
+      border-top: 1.5px dashed #D1CBC0;
       margin: 14px 0;
     }
-    .meta-table { font-size: 12px; color: #4B5563; line-height: 1.6; }
-    .meta-table strong { color: #14171A; }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    .meta-label { color: #6B7280; }
+    .meta-val { color: #14171A; font-weight: 700; text-align: right; }
     .item { margin-bottom: 10px; }
     .item:last-child { margin-bottom: 0; }
-    .item-name { font-size: 13px; font-weight: 700; color: #14171A; }
+    .item-name { font-size: 13.5px; font-weight: 700; color: #14171A; }
     .sub-row, .row {
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      font-size: 12px;
+      font-size: 12.5px;
       margin-top: 2px;
     }
     .row { font-size: 13px; margin-top: 4px; }
-    .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .muted { color: #4B5563; }
+    .num { font-variant-numeric: tabular-nums; font-weight: 700; }
     .discount { color: #0F766E; }
     .meta-line { font-size: 11px; color: #6B7280; margin-top: 2px; }
-    .total-row {
+    .total-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #F6F4EE;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
-      font-size: 16px;
-      font-weight: 800;
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid #E5E0D5;
     }
-    .remaining-row { color: #B45309; font-weight: 800; }
+    .total-label { font-size: 13px; font-weight: 800; color: #14171A; }
+    .total-val { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: ${accentColor}; }
+    .remaining-row { color: #B45309; font-weight: 800; margin-top: 6px; }
     .payment-box {
       margin-top: 14px;
       background: #FEF3C7;
@@ -181,7 +224,8 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
       margin-bottom: 4px;
     }
     .payment-box-body {
-      font-size: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
       color: #14171A;
       line-height: 1.5;
     }
@@ -194,6 +238,7 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
   </style>
 </head>
 <body>
+  <div class="accent-bar"></div>
   <div class="receipt">
     <div class="center">
       <h1 class="store-name">${escapeHtml(data.storeName || 'strukU')}</h1>
@@ -204,11 +249,9 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
 
     <div class="divider"></div>
 
-    <div class="meta-table">
-      <div>No: <strong>${escapeHtml(data.transactionNumber)}</strong></div>
-      <div>Tanggal: ${escapeHtml(data.dateTimeLabel)}</div>
-      ${data.customerName?.trim() ? `<div>Pelanggan: <strong>${escapeHtml(data.customerName.trim())}</strong></div>` : ''}
-    </div>
+    <div class="meta-row"><span class="meta-label">No. Struk</span><span class="meta-val">${escapeHtml(data.transactionNumber)}</span></div>
+    <div class="meta-row"><span class="meta-label">Tanggal</span><span class="meta-val">${escapeHtml(data.dateTimeLabel)}</span></div>
+    ${data.customerName?.trim() ? `<div class="meta-row"><span class="meta-label">Pelanggan</span><span class="meta-val">${escapeHtml(data.customerName.trim())}</span></div>` : ''}
 
     <div class="divider"></div>
 
@@ -217,13 +260,13 @@ export function buildReceiptPdfHtml(data: PdfReceiptData): string {
     <div class="divider"></div>
 
     ${discountSummaryHtml}
-    <div class="total-row">
-      <span>${isTagihan ? 'TOTAL TAGIHAN' : 'TOTAL'}</span>
-      <span class="num">${escapeHtml(formatRupiah(data.total))}</span>
+    <div class="total-box">
+      <span class="total-label">${isTagihan ? 'TOTAL TAGIHAN' : 'TOTAL'}</span>
+      <span class="total-val">${escapeHtml(formatRupiah(data.total))}</span>
     </div>
 
     ${paymentsHtml}
-    ${data.changeAmount > 0 ? `<div class="row"><span>Kembalian</span><span class="num">${escapeHtml(formatRupiah(data.changeAmount))}</span></div>` : ''}
+    ${data.changeAmount > 0 ? `<div class="row"><span class="muted">Kembalian</span><span class="num">${escapeHtml(formatRupiah(data.changeAmount))}</span></div>` : ''}
     ${data.remainingAmount > 0 ? `<div class="row remaining-row"><span>Sisa Tagihan</span><span class="num">${escapeHtml(formatRupiah(data.remainingAmount))}</span></div>` : ''}
 
     ${paymentInfoHtml}

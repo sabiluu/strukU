@@ -31,10 +31,12 @@ import {
 } from '@/db';
 import {
   buildReceiptPdfHtml,
+  estimateReceiptPdfHeight,
   formatDigitalLicenseMessage,
   formatReceiptText,
   formatRupiah,
   PAYMENT_METHOD_LABELS,
+  RECEIPT_PDF_WIDTH,
   type PaymentMethod,
 } from '@/domain';
 import { colors, MIN_TOUCH, radius, spacing } from '@/theme/tokens';
@@ -129,7 +131,12 @@ export default function ReceiptScreen() {
     setExportingPdf(true);
     try {
       const html = buildReceiptPdfHtml(receiptData);
-      const { uri, base64 } = await Print.printToFileAsync({ html, base64: true });
+      const { uri, base64 } = await Print.printToFileAsync({
+        html,
+        base64: true,
+        width: RECEIPT_PDF_WIDTH,
+        height: estimateReceiptPdfHeight(receiptData),
+      });
 
       const prefix = receiptData.paymentStatus === 'paid' ? 'Struk' : 'Tagihan';
       let shareUri = uri;
