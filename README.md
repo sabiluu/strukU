@@ -99,7 +99,7 @@ npm start
 - [ ] **M0** — Uji cetak ESC/POS ke printer thermal asli
 - [x] **M1** — PIN owner, pengaturan toko & printer, produk & stok masuk
 - [x] **M2** — Kasir, pembayaran, nomor seri & garansi, struk 58/80 mm, riwayat & void
-- [ ] **M3** — Menu diskon grosir
+- [x] **M3** — Menu diskon grosir bertingkat dengan simulasi langsung
 - [ ] **M4** — Lisensi software & pengingat
 - [ ] **M5** — Service
 - [ ] **M6** — Struk digital, laporan, cadangan

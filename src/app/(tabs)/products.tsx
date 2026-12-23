@@ -149,7 +149,7 @@ export default function ProductsScreen() {
 
         <View style={styles.actionsRow}>
           <Button
-            label="+ Produk Baru"
+            label="+ Produk"
             onPress={() => router.push('/product/new')}
             style={styles.flexOne}
           />
@@ -157,6 +157,12 @@ export default function ProductsScreen() {
             label="Stok Masuk"
             variant="secondary"
             onPress={() => router.push('/product/stock-in')}
+          />
+          <Button label="Diskon" variant="secondary" onPress={() => router.push('/discounts')} />
+          <Button
+            label="Diskon"
+            variant="secondary"
+            onPress={() => router.push('/discounts')}
           />
         </View>
       </View>

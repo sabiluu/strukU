@@ -25,6 +25,8 @@ export default function RootLayout() {
             <Stack.Screen name="receipt/[id]" options={{ title: 'Struk Transaksi' }} />
             <Stack.Screen name="product/[id]" options={{ title: 'Produk' }} />
             <Stack.Screen name="product/stock-in" options={{ title: 'Stok Masuk' }} />
+            <Stack.Screen name="discounts/index" options={{ title: 'Diskon Grosir' }} />
+            <Stack.Screen name="discounts/[id]" options={{ title: 'Aturan Diskon' }} />
           </Stack>
         </CartProvider>
       </PinGate>
