@@ -54,18 +54,18 @@ describe('buildReceiptPdfHtml', () => {
       paidAmount: 150_000,
       remainingAmount: 0,
     });
-    expect(html).toContain('STRUK LUNAS');
+    expect(html).toContain('TRANSFER');
     expect(html).not.toContain('INFO PEMBAYARAN');
   });
 
-  it('menghitung ukuran halaman PDF dinamis untuk 1 halaman penuh', () => {
-    expect(RECEIPT_PDF_WIDTH).toBe(300);
+  it('menghitung ukuran halaman PDF 80mm dinamis untuk 1 halaman penuh', () => {
+    expect(RECEIPT_PDF_WIDTH).toBe(226);
     const h1 = estimateReceiptPdfHeight(baseData);
     const hMany = estimateReceiptPdfHeight({
       ...baseData,
       items: Array.from({ length: 8 }, () => baseData.items[0]),
     });
-    expect(h1).toBeGreaterThanOrEqual(420);
+    expect(h1).toBeGreaterThanOrEqual(320);
     expect(hMany).toBeGreaterThan(h1);
   });
 });
