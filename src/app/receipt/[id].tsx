@@ -129,25 +129,34 @@ export default function ReceiptScreen() {
     setExportingPdf(true);
     try {
       const html = buildReceiptPdfHtml(receiptData);
-      const { uri } = await Print.printToFileAsync({ html });
+      const { uri, base64 } = await Print.printToFileAsync({ html, base64: true });
 
-      // Salin ke cache dengan nama file rapi agar FileProvider Android & WhatsApp lancar
       const prefix = receiptData.paymentStatus === 'paid' ? 'Struk' : 'Tagihan';
-      const safeName = `${prefix}-${trx.number.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
-      const targetFile = new File(Paths.cache, safeName);
-      if (targetFile.exists) {
-        targetFile.delete();
+      let shareUri = uri;
+
+      // Tulis ulang dari base64 ke cache aplikasi agar punya nama file rapi
+      // tanpa terkendala izin READ pada folder Print internal Expo Go.
+      if (base64) {
+        const safeName = `${prefix}-${trx.number.replace(/[^a-zA-Z0-9_-]/g, '')}.pdf`;
+        const targetFile = new File(Paths.cache, safeName);
+        targetFile.create({ overwrite: true });
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        await targetFile.write(bytes);
+        shareUri = targetFile.uri;
       }
-      new File(uri).copy(targetFile);
 
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(targetFile.uri, {
+        await Sharing.shareAsync(shareUri, {
           mimeType: 'application/pdf',
           UTI: 'com.adobe.pdf',
           dialogTitle: `Kirim ${prefix} PDF`,
         });
       } else {
-        Alert.alert('PDF dibuat', `File tersimpan di: ${targetFile.uri}`);
+        Alert.alert('PDF dibuat', `File tersimpan di: ${shareUri}`);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
