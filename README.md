@@ -57,8 +57,9 @@ src/
 ├── app/          # Layar & navigasi (Expo Router)
 ├── components/   # Komponen UI bersama (PinGate, Button)
 ├── db/           # Skema SQLite, migrasi, repository, penyimpanan PIN
-├── domain/       # Aturan bisnis murni: uang, diskon, keranjang, PIN, produk
+├── domain/       # Aturan bisnis murni: uang, diskon, keranjang, garansi, struk
 │   └── __tests__/
+├── state/        # State keranjang aktif (CartContext)
 └── theme/        # Token warna, spasi, dan ukuran sentuh
 docs/
 └── PRD.md        # Kebutuhan produk
@@ -97,7 +98,7 @@ npm start
 - [x] **M0** — PRD, setup proyek, CI, mesin diskon & keranjang teruji
 - [ ] **M0** — Uji cetak ESC/POS ke printer thermal asli
 - [x] **M1** — PIN owner, pengaturan toko & printer, produk & stok masuk
-- [ ] **M2** — Kasir, pembayaran, nomor seri, struk cetak
+- [x] **M2** — Kasir, pembayaran, nomor seri & garansi, struk 58/80 mm, riwayat & void
 - [ ] **M3** — Menu diskon grosir
 - [ ] **M4** — Lisensi software & pengingat
 - [ ] **M5** — Service

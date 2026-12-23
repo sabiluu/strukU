@@ -3,25 +3,30 @@ import { StatusBar } from 'expo-status-bar';
 
 import { PinGate } from '@/components/PinGate';
 import { DatabaseProvider } from '@/db';
+import { CartProvider } from '@/state/CartContext';
 import { colors } from '@/theme/tokens';
 
 export default function RootLayout() {
   return (
     <DatabaseProvider>
       <PinGate>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.paper },
-            headerTintColor: colors.ink,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.paper },
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="product/[id]" options={{ title: 'Produk' }} />
-          <Stack.Screen name="product/stock-in" options={{ title: 'Stok Masuk' }} />
-        </Stack>
+        <CartProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.paper },
+              headerTintColor: colors.ink,
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: colors.paper },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="checkout" options={{ title: 'Pembayaran' }} />
+            <Stack.Screen name="receipt/[id]" options={{ title: 'Struk Transaksi' }} />
+            <Stack.Screen name="product/[id]" options={{ title: 'Produk' }} />
+            <Stack.Screen name="product/stock-in" options={{ title: 'Stok Masuk' }} />
+          </Stack>
+        </CartProvider>
       </PinGate>
     </DatabaseProvider>
   );
