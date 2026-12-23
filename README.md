@@ -40,23 +40,28 @@ Spesifikasi lengkap ada di [Product Requirements Document](docs/PRD.md).
 
 ## Tech Stack
 
-| Lapisan       | Teknologi                                                   |
-| ------------- | ----------------------------------------------------------- |
-| Aplikasi      | [Expo](https://expo.dev) (React Native) + TypeScript strict |
-| Navigasi      | Expo Router                                                 |
-| Logika bisnis | TypeScript murni di `src/domain` — tanpa ketergantungan UI  |
-| Kualitas      | ESLint, Prettier, Jest                                      |
-| CI            | GitHub Actions (lint, format, typecheck, test)              |
+| Lapisan        | Teknologi                                                   |
+| -------------- | ----------------------------------------------------------- |
+| Aplikasi       | [Expo](https://expo.dev) (React Native) + TypeScript strict |
+| Navigasi       | Expo Router (Stack + Tabs)                                  |
+| Database lokal | `expo-sqlite` (WAL mode, migrasi transaksional)             |
+| Keamanan       | `expo-crypto` (SHA-256 salted PIN) + `expo-secure-store`    |
+| Logika bisnis  | TypeScript murni di `src/domain` — tanpa ketergantungan UI  |
+| Kualitas       | ESLint, Prettier, Jest                                      |
+| CI             | GitHub Actions (lint, format, typecheck, test)              |
 
 ## Arsitektur
 
 ```text
 src/
-├── app/        # Layar (Expo Router) — tipis, hanya UI
-└── domain/     # Aturan bisnis murni: uang, diskon, keranjang, penomoran
-    └── __tests__/
+├── app/          # Layar & navigasi (Expo Router)
+├── components/   # Komponen UI bersama (PinGate, Button)
+├── db/           # Skema SQLite, migrasi, repository, penyimpanan PIN
+├── domain/       # Aturan bisnis murni: uang, diskon, keranjang, PIN, produk
+│   └── __tests__/
+└── theme/        # Token warna, spasi, dan ukuran sentuh
 docs/
-└── PRD.md      # Kebutuhan produk
+└── PRD.md        # Kebutuhan produk
 ```
 
 Prinsip utama:
@@ -91,7 +96,7 @@ npm start
 
 - [x] **M0** — PRD, setup proyek, CI, mesin diskon & keranjang teruji
 - [ ] **M0** — Uji cetak ESC/POS ke printer thermal asli
-- [ ] **M1** — PIN, pengaturan toko, produk & stok
+- [x] **M1** — PIN owner, pengaturan toko & printer, produk & stok masuk
 - [ ] **M2** — Kasir, pembayaran, nomor seri, struk cetak
 - [ ] **M3** — Menu diskon grosir
 - [ ] **M4** — Lisensi software & pengingat
