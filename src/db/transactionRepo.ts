@@ -174,7 +174,7 @@ export async function createTransaction(
   if (input.items.length === 0) {
     throw new Error('Keranjang masih kosong.');
   }
-  if (input.payments.length === 0) {
+  if (!input.allowPartial && input.payments.length === 0) {
     throw new Error('Masukkan minimal satu pembayaran.');
   }
 
@@ -593,4 +593,124 @@ export async function searchSerialUnits(
     transactionStatus: r.transaction_status,
     createdAt: r.created_at,
   }));
+}
+
+/**
+ * Melunasi tagihan yang sebelumnya disimpan sebagai Belum Lunas (untuk transaksi remote).
+ * Juga otomatis mengalokasikan kunci lisensi software jika ada (PRD F7.3).
+ */
+export async function settleTransaction(
+  db: SQLiteDatabase,
+  transactionId: string,
+  method: PaymentMethod,
+  amountPaid: Rupiah,
+): Promise<void> {
+  const nowDate = new Date();
+  const nowIso = nowDate.toISOString();
+  const todayYmd = toLocalDateString(nowDate);
+
+  await db.withTransactionAsync(async () => {
+    const trx = await db.getFirstAsync<TransactionRow>(
+      'SELECT * FROM transactions WHERE id = ?',
+      transactionId,
+    );
+    if (!trx) throw new Error('Transaksi tidak ditemukan.');
+    if (trx.status === 'voided') throw new Error('Transaksi sudah dibatalkan.');
+    if (trx.payment_status === 'paid') throw new Error('Transaksi ini sudah lunas.');
+
+    const existingPayments = await db.getAllAsync<PaymentRow>(
+      'SELECT id, method, amount, paid_at FROM payments WHERE transaction_id = ?',
+      transactionId,
+    );
+    const allPayments: Payment[] = [
+      ...existingPayments.map((p) => ({ method: p.method, amount: p.amount })),
+      { method, amount: amountPaid },
+    ];
+    const summary = summarizePayments(trx.total, allPayments);
+
+    await db.runAsync(
+      'INSERT INTO payments (id, transaction_id, method, amount, paid_at) VALUES (?, ?, ?, ?, ?)',
+      Crypto.randomUUID(),
+      transactionId,
+      method,
+      amountPaid,
+      nowIso,
+    );
+
+    await db.runAsync(
+      `UPDATE transactions
+       SET paid_amount = ?, change_amount = ?, remaining_amount = ?, payment_status = ?
+       WHERE id = ?`,
+      summary.paid,
+      summary.change,
+      summary.remaining,
+      summary.isPaidOff ? 'paid' : 'partial',
+      transactionId,
+    );
+
+    if (summary.isPaidOff) {
+      const swItems = await db.getAllAsync<TransactionItemRow>(
+        "SELECT * FROM transaction_items WHERE transaction_id = ? AND product_type = 'software'",
+        transactionId,
+      );
+      for (const item of swItems) {
+        const product = await getProductById(db, item.product_id);
+        const defaultPlan = await db.getFirstAsync<{
+          id: string;
+          billing_type: string;
+          duration_months: number | null;
+        }>(
+          'SELECT id, billing_type, duration_months FROM license_plans WHERE product_id = ? AND is_active = 1 ORDER BY created_at ASC LIMIT 1',
+          item.product_id,
+        );
+        const expiresAt =
+          defaultPlan?.billing_type === 'subscription' && defaultPlan.duration_months
+            ? calculateSubscriptionExpiry(todayYmd, defaultPlan.duration_months)
+            : product?.supportDurationMonths
+              ? calculateSubscriptionExpiry(todayYmd, product.supportDurationMonths)
+              : null;
+
+        for (let u = 0; u < item.qty; u += 1) {
+          const available = await db.getFirstAsync<{ id: string }>(
+            "SELECT id FROM license_keys WHERE product_id = ? AND status = 'available' ORDER BY created_at ASC LIMIT 1",
+            item.product_id,
+          );
+          if (available) {
+            await db.runAsync(
+              `UPDATE license_keys
+               SET status = 'assigned', plan_id = ?, transaction_id = ?,
+                   customer_name = ?, customer_whatsapp = ?,
+                   starts_at = ?, expires_at = ?, updated_at = ?
+               WHERE id = ?`,
+              defaultPlan?.id ?? null,
+              transactionId,
+              trx.customer_name,
+              trx.customer_whatsapp,
+              todayYmd,
+              expiresAt,
+              nowIso,
+              available.id,
+            );
+          } else {
+            await db.runAsync(
+              `INSERT INTO license_keys (
+                id, product_id, plan_id, license_key, status, transaction_id,
+                customer_name, customer_whatsapp, starts_at, expires_at, created_at, updated_at
+              ) VALUES (?, ?, ?, NULL, 'pending_key', ?, ?, ?, ?, ?, ?, ?)`,
+              Crypto.randomUUID(),
+              item.product_id,
+              defaultPlan?.id ?? null,
+              transactionId,
+              trx.customer_name,
+              trx.customer_whatsapp,
+              todayYmd,
+              expiresAt,
+              nowIso,
+              nowIso,
+            );
+          }
+        }
+      }
+    }
+  });
 }

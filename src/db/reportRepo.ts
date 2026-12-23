@@ -32,7 +32,7 @@ export async function getPeriodReport(
     }>(
       `SELECT total, source_type, status
        FROM transactions
-       WHERE date(created_at, 'localtime') LIKE ?`,
+       WHERE payment_status = 'paid' AND date(created_at, 'localtime') LIKE ?`,
       likePattern,
     ),
     db.getAllAsync<{
@@ -65,6 +65,7 @@ export async function getPeriodReport(
        FROM transaction_items ti
        JOIN transactions t ON t.id = ti.transaction_id
        WHERE t.status = 'completed'
+         AND t.payment_status = 'paid'
          AND date(t.created_at, 'localtime') LIKE ?
        GROUP BY ti.product_id, ti.product_name
        ORDER BY qty_sold DESC, revenue DESC
